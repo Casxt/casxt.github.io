@@ -8,6 +8,15 @@ html[data-region-guard] .sidebar-dimmer {
   display: none !important;
 }
 
+/* Let Mermaid measure its labels while the region check hides the article. */
+html[data-region-guard="checking"] .post-body > .code-container:has(> .mermaid) {
+  display: block !important;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  visibility: hidden;
+}
+
 /* The notice must be visible before NexT's entrance animations finish. */
 html[data-region-guard] .post-block,
 html[data-region-guard] .post-body {
