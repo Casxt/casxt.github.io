@@ -336,6 +336,410 @@
 
 
 
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://maple.link/en/2026/11/16/fasth3-rtx50-optimization/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Maple">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Maple.Link · English">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Maple.Link · English">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/en/2026/11/16/fasth3-rtx50-optimization/" class="post-title-link" itemprop="url">FastH3 Inference on RTX 50 GPUs — From MXFP8 Kernels to Long-Video Pipelines</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-11-16 23:00:00" itemprop="dateCreated datePublished" datetime="2026-11-16T23:00:00+08:00">2026-11-16</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/GPU/" itemprop="url" rel="index"><span itemprop="name">GPU</span></a>
+        </span>
+    </span>
+
+  <span class="post-meta-item translation-item"><a class="translation-link" rel="alternate" lang="zh-CN" hreflang="zh-CN" href="&#x2F;2026&#x2F;11&#x2F;16&#x2F;fasth3-rtx50-optimization&#x2F;"><i class="fa fa-language" aria-hidden="true"></i> 简体中文</a></span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>6.4k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>23 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>The goal of this project was to cut FastH3’s GPU and host memory use as far as possible while preserving generation speed and the previously validated level of visual quality. That meant getting matrix products onto Tensor Cores and delivering weights and intermediate results on time within a tight GPU memory budget. The first determines how fast the GPU computes. The second determines how much time it spends computing.</p>
+<p>I rewrote the main diffusion transformer (DiT) operators in CuTe DSL, combined BF16 and MXFP8, and reorganized data movement between disk, host memory and GPU. On an RTX 5080, a full eight-step R2VA run took about 2,258 seconds to generate 15 seconds of 768p video from a 15-second reference clip and one image of a person. Sampled memory use across the card peaked at 11.35 GiB. The corresponding run on an RTX 5090 under Linux took 1,260 seconds and peaked at 9.88 GiB. Here’s where the savings came from and how I tracked down recurring pipeline bubbles in long videos.</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/en/2026/11/16/fasth3-rtx50-optimization/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://maple.link/en/2026/10/28/attention-exp-mma-overlap/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Maple">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Maple.Link · English">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Maple.Link · English">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/en/2026/10/28/attention-exp-mma-overlap/" class="post-title-link" itemprop="url">Pipelining Attention with Double-Buffered Scores or Two Query Tiles</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-10-28 10:00:00" itemprop="dateCreated datePublished" datetime="2026-10-28T10:00:00+08:00">2026-10-28</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/GPU/" itemprop="url" rel="index"><span itemprop="name">GPU</span></a>
+        </span>
+    </span>
+
+  <span class="post-meta-item translation-item"><a class="translation-link" rel="alternate" lang="zh-CN" hreflang="zh-CN" href="&#x2F;2026&#x2F;10&#x2F;28&#x2F;attention-exp-mma-overlap&#x2F;"><i class="fa fa-language" aria-hidden="true"></i> 简体中文</a></span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>4.9k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>18 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>The forward pass of attention alternates between two matrix products and a softmax. In a serial implementation, Tensor Cores finish QK and wait for softmax. The units running softmax then wait for PV. Much of the throughput gain in optimized kernels comes from interleaving work on different tiles so that one set of units can keep working while the other waits.</p>
+<p>There are two common ways to do this within a CUDA thread block (CTA). A single-Q pipeline with two score buffers overlaps successive KV iterations for one query tile. A dual-Q pipeline puts two query tiles in the same CTA and alternates between two computation chains. Both designs face the same questions. What can we compute early? Which updates must stay in order? Where do we keep the extra intermediate results, and is the overlap worth the on-chip storage?</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/en/2026/10/28/attention-exp-mma-overlap/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://maple.link/en/2026/10/25/blackwell-2cta-optimization/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Maple">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Maple.Link · English">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Maple.Link · English">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/en/2026/10/25/blackwell-2cta-optimization/" class="post-title-link" itemprop="url">Tuning 2CTA GEMM on B200 — From Matrix Tiling to Pipelining</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-10-25 00:00:00" itemprop="dateCreated datePublished" datetime="2026-10-25T00:00:00+08:00">2026-10-25</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/GPU/" itemprop="url" rel="index"><span itemprop="name">GPU</span></a>
+        </span>
+    </span>
+
+  <span class="post-meta-item translation-item"><a class="translation-link" rel="alternate" lang="zh-CN" hreflang="zh-CN" href="&#x2F;2026&#x2F;10&#x2F;25&#x2F;blackwell-2cta-optimization&#x2F;"><i class="fa fa-language" aria-hidden="true"></i> 简体中文</a></span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>6.9k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>25 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>Blackwell’s 2CTA matrix multiply-accumulate (MMA) instructions let two thread blocks on two streaming multiprocessors (SMs) compute one matrix tile together. The pair can avoid redundant transfers, store less input per block and compute larger tiles. It also has to coordinate scheduling and synchronization across blocks and hold larger accumulators.</p>
+<p>Tuning comes down to getting enough data reuse and pipeline overlap to cover those costs. We’ll work through the resource budget for one FP16&#x2F;BF16 general matrix multiplication (GEMM) on B200, then see how tile shape, TMA, pipelining, TMEM and scheduling interact.</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/en/2026/10/25/blackwell-2cta-optimization/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://maple.link/en/2026/10/24/nvidia-cuda-execution-model/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Maple">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Maple.Link · English">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Maple.Link · English">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/en/2026/10/24/nvidia-cuda-execution-model/" class="post-title-link" itemprop="url">From CUDA Code to GPU Execution — Grids, Blocks, CTAs, Warps and SMs</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-10-24 10:00:00" itemprop="dateCreated datePublished" datetime="2026-10-24T10:00:00+08:00">2026-10-24</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/GPU/" itemprop="url" rel="index"><span itemprop="name">GPU</span></a>
+        </span>
+    </span>
+
+  <span class="post-meta-item translation-item"><a class="translation-link" rel="alternate" lang="zh-CN" hreflang="zh-CN" href="&#x2F;2026&#x2F;10&#x2F;24&#x2F;nvidia-cuda-execution-model&#x2F;"><i class="fa fa-language" aria-hidden="true"></i> 简体中文</a></span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>8.4k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>30 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>Two parameters define the shape of a basic CUDA kernel launch. How many blocks are in the grid? How many threads are in each block? The GPU groups the threads of each block into warps, assigns blocks to streaming multiprocessors (SMs) as resources become available, and schedules warps on those SMs.</p>
+<p>We’ll use vector addition to see how CUDA organizes threads, look at how the hardware runs them, then trace the same example from launch to execution. Along the way we’ll see how clusters extend cooperation, how Cluster Launch Control (CLC) changes work assignment, and how streams order launches.</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/en/2026/10/24/nvidia-cuda-execution-model/#more" rel="contents">
+                Read more &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
 
 </div>
   </main>

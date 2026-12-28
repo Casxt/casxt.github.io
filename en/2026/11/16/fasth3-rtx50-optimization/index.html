@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"maple.link","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.28.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12,"onmobile":false},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null,"show_result":false},"fold":{"enable":false,"height":500},"language":false,"highlight_theme":"normal"},"bookmark":{"enable":true,"color":"#222","save":"auto"},"mediumzoom":true,"lazyload":true,"pangu":false,"comments":{"style":"buttons","active":"utterances","storage":true,"lazyload":true,"nav":null,"activeClass":"utterances"},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"},"path":"/search.json","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false,"trigger":"auto"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="The goal of this project was to cut FastH3’s GPU and host memory use as far as possible while preserving generation speed and the previously validated level of visual quality. That meant getting matri">
+<meta property="og:type" content="article">
+<meta property="og:title" content="FastH3 Inference on RTX 50 GPUs — From MXFP8 Kernels to Long-Video Pipelines">
+<meta property="og:url" content="https://maple.link/en/2026/11/16/fasth3-rtx50-optimization/index.html">
+<meta property="og:site_name" content="Maple.Link">
+<meta property="og:description" content="The goal of this project was to cut FastH3’s GPU and host memory use as far as possible while preserving generation speed and the previously validated level of visual quality. That meant getting matri">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2026-11-16T15:00:00.000Z">
+<meta property="article:modified_time" content="2026-11-16T15:00:00.000Z">
+<meta property="article:author" content="Maple">
+<meta property="article:tag" content="Blackwell">
+<meta property="article:tag" content="CuTe DSL">
+<meta property="article:tag" content="MXFP8">
+<meta property="article:tag" content="NVIDIA">
+<meta property="article:tag" content="Performance Optimization">
+<meta property="article:tag" content="Video Generation">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://maple.link/en/2026/11/16/fasth3-rtx50-optimization/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"en","comments":true,"permalink":"https://maple.link/en/2026/11/16/fasth3-rtx50-optimization/","path":"en/2026/11/16/fasth3-rtx50-optimization/","title":"FastH3 Inference on RTX 50 GPUs — From MXFP8 Kernels to Long-Video Pipelines"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>FastH3 Inference on RTX 50 GPUs — From MXFP8 Kernels to Long-Video Pipelines | Maple.Link</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-D6CLMRR9ZK"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-D6CLMRR9ZK","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/next-theme-pjax/0.6.0/pjax.min.js" integrity="sha256-vxLn1tSKWD4dqbMRyv940UYw4sXgMtYcK6reefzZrao=" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/medium-zoom/1.1.0/medium-zoom.min.js" integrity="sha256-ZgMyDAIYDYGxbcpJcfUnYwNevG/xi9OHKaR/8GK+jWc=" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lozad.js/1.16.0/lozad.min.js" integrity="sha256-mOFREFhqmHeQbXpK2lp4nA3qooVgACfh88fpJftLBbc=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script><script src="/js/bookmark.js" defer></script><script src="/js/pjax.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"neutral","dark":"dark"},"js":{"url":"/assets/vendor/mermaid/mermaid.min.js"}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+  <script data-pjax async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+
+
+
+
+
+    <link rel="stylesheet" href="/css/region-guard.css?v=2">
+    <script src="/js/region-guard.js?v=1"></script>
+  
+    <link rel="alternate" hreflang="en" href="https:&#x2F;&#x2F;maple.link&#x2F;en&#x2F;2026&#x2F;11&#x2F;16&#x2F;fasth3-rtx50-optimization&#x2F;">
+<link rel="alternate" hreflang="zh-CN" href="https:&#x2F;&#x2F;maple.link&#x2F;2026&#x2F;11&#x2F;16&#x2F;fasth3-rtx50-optimization&#x2F;">
+    <style>
+      .post-meta .translation-link {color:var(--text-color);font-weight:600;white-space:nowrap}
+      .post-meta .translation-link:hover {color:var(--link-hover-color)}
+      html[lang="en"] .post-body {text-align:left;overflow-wrap:break-word}
+      @media (max-width: 767px) {
+        html[lang="en"] .sidebar-toggle, html[lang="en"] .back-to-top {left:0}
+        html[lang="en"] .post-body {margin-inline:10px}
+      }
+      @media (max-width: 480px) {
+        .post-meta .translation-item {flex-basis:100%}
+        .post-meta .translation-item::before {content:none}
+      }
+    </style>
+    <script>
+      // NexT PJAX keeps the previous document language, navigation and sidebar.
+      // Leave cross-language links to the browser, including local search hits.
+      document.addEventListener('click', function (event) {
+        const link = event.target.closest('a[href]');
+        if (!link || link.origin !== location.origin) return;
+        if (link.pathname.startsWith('/en/') !== location.pathname.startsWith('/en/')) {
+          event.stopPropagation();
+        }
+      }, true);
+    </script>
+  
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<!-- hexo injector head_end start -->
+<link rel="stylesheet" href="/assets/vendor/katex/katex.min.css">
+<style>.hexo-echarts{margin:1.5rem 0;width:100%;}.hexo-echarts__canvas{min-width:0;width:100%;}.hexo-echarts__fallback,.hexo-echarts--error{color:#c00;text-align:center;}</style><style>.post-body .katex-display{overflow-x:auto;overflow-y:hidden;padding:.7em .15em}.post-body .katex{font-size:1.08em}</style><!-- hexo injector head_end end --></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="Toggle navigation bar" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Maple.Link</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">Technology Blog</p>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="Search" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/en/" rel="section"><i class="fa fa-home fa-fw"></i>Home</a></li><li class="menu-item menu-item-简体中文"><a href="/" rel="section"><i class="fa fa-language fa-fw"></i>简体中文</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>Search
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="Searching..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          Table of Contents
+        </li>
+        <li class="sidebar-nav-overview">
+          Overview
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-Eight-steps-each-still-expensive"><span class="nav-text">1. Eight steps, each still expensive</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Eliminate-duplicate-storage-before-choosing-what-to-offload"><span class="nav-text">2. Eliminate duplicate storage before choosing what to offload</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#Save-memory-without-adding-waits-to-the-critical-path"><span class="nav-text">Save memory without adding waits to the critical path</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Peak-memory-depends-on-overlapping-lifetimes"><span class="nav-text">Peak memory depends on overlapping lifetimes</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Sizing-the-main-resident-buffers-for-15-s-in-and-15-s-out"><span class="nav-text">Sizing the main resident buffers for 15 s in and 15 s out</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Preserve-semantics-when-chunking-and-account-for-recomputation"><span class="nav-text">Preserve semantics when chunking and account for recomputation</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Streaming-weights-still-leaves-intermediate-results-to-store"><span class="nav-text">Streaming weights still leaves intermediate results to store</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Budget-host-memory-too"><span class="nav-text">Budget host memory too</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Memory-limits-and-measured-usage"><span class="nav-text">Memory limits and measured usage</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Where-to-save-memory-and-where-to-spend-it"><span class="nav-text">Where to save memory and where to spend it</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-Pack-MXFP8-weights-offline-and-quantize-activations-just-before-use"><span class="nav-text">3. Pack MXFP8 weights offline and quantize activations just before use</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#One-scale-for-every-32-values"><span class="nav-text">One scale for every 32 values</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Native-type-support-alone-doesn%E2%80%99t-make-a-kernel-fast"><span class="nav-text">Native type support alone doesn’t make a kernel fast</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-Warp-specialization-with-separate-input-and-output-pipelines"><span class="nav-text">4. Warp specialization with separate input and output pipelines</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#Load-the-next-tile-while-computing-the-current-one"><span class="nav-text">Load the next tile while computing the current one</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#A-dedicated-warp-can-handle-stores"><span class="nav-text">A dedicated warp can handle stores</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Use-persistent-CTAs-selectively"><span class="nav-text">Use persistent CTAs selectively</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-Fuse-operations-to-deliver-the-format-the-next-kernel-needs"><span class="nav-text">5. Fuse operations to deliver the format the next kernel needs</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#FFN-up-projection-SwiGLU-and-packing"><span class="nav-text">FFN up projection, SwiGLU and packing</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#RMSNorm-AdaLN-and-MXFP8-packing"><span class="nav-text">RMSNorm, AdaLN and MXFP8 packing</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-Sparse-attention-without-materializing-the-full-attention-matrix"><span class="nav-text">6. Sparse attention without materializing the full attention matrix</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-Pipeline-bubbles-in-long-videos-and-what-GPU-activity-measures"><span class="nav-text">7. Pipeline bubbles in long videos and what GPU activity measures</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#A-CPU-pause-can-leave-the-GPU-out-of-work"><span class="nav-text">A CPU pause can leave the GPU out of work</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Keep-attention-output-on-the-GPU-in-MXFP8"><span class="nav-text">Keep attention output on the GPU in MXFP8</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Why-the-default-uses-one-fixed-weight-arena"><span class="nav-text">Why the default uses one fixed weight arena</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Measuring-the-remaining-gaps"><span class="nav-text">Measuring the remaining gaps</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-Measure-PCIe-separately-and-break-generation-down-by-stage"><span class="nav-text">8. Measure PCIe separately and break generation down by stage</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#Establish-the-transfer-ceiling"><span class="nav-text">Establish the transfer ceiling</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Full-generation-results"><span class="nav-text">Full generation results</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-What-I-kept-and-what-the-tests-leave-open"><span class="nav-text">9. What I kept and what the tests leave open</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#Implementation-and-measurements"><span class="nav-text">Implementation and measurements</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">Maple</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">110</span>
+          <span class="site-state-item-name">posts</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">41</span>
+        <span class="site-state-item-name">categories</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">400</span>
+        <span class="site-state-item-name">tags</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="en">
+    <link itemprop="mainEntityOfPage" href="https://maple.link/en/2026/11/16/fasth3-rtx50-optimization/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Maple">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Maple.Link">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="FastH3 Inference on RTX 50 GPUs — From MXFP8 Kernels to Long-Video Pipelines | Maple.Link">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          FastH3 Inference on RTX 50 GPUs — From MXFP8 Kernels to Long-Video Pipelines
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-11-16 23:00:00" itemprop="dateCreated datePublished" datetime="2026-11-16T23:00:00+08:00">2026-11-16</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/GPU/" itemprop="url" rel="index"><span itemprop="name">GPU</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-item" title="Views" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">Views: </span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span><span class="post-meta-item translation-item"><a class="translation-link" rel="alternate" lang="zh-CN" hreflang="zh-CN" href="&#x2F;2026&#x2F;11&#x2F;16&#x2F;fasth3-rtx50-optimization&#x2F;"><i class="fa fa-language" aria-hidden="true"></i> 简体中文</a></span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="Word count in article">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">Word count in article: </span>
+      <span>6.4k</span>
+    </span>
+    <span class="post-meta-item" title="Reading time">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">Reading time &asymp;</span>
+      <span>23 mins.</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>The goal of this project was to cut FastH3’s GPU and host memory use as far as possible while preserving generation speed and the previously validated level of visual quality. That meant getting matrix products onto Tensor Cores and delivering weights and intermediate results on time within a tight GPU memory budget. The first determines how fast the GPU computes. The second determines how much time it spends computing.</p>
+<p>I rewrote the main diffusion transformer (DiT) operators in CuTe DSL, combined BF16 and MXFP8, and reorganized data movement between disk, host memory and GPU. On an RTX 5080, a full eight-step R2VA run took about 2,258 seconds to generate 15 seconds of 768p video from a 15-second reference clip and one image of a person. Sampled memory use across the card peaked at 11.35 GiB. The corresponding run on an RTX 5090 under Linux took 1,260 seconds and peaked at 9.88 GiB. Here’s where the savings came from and how I tracked down recurring pipeline bubbles in long videos.</p>
+<span id="more"></span>
+
+<link rel="stylesheet" href="/2026/11/16/fasth3-rtx50-optimization/fasth3-layout.css">
+
+<p>The code is in <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50">Casxt&#x2F;fasth3-rtx50</a>. This article covers <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/tree/e3ab0ee">revision e3ab0ee</a> and measurements retained through November 16, 2026. The pipeline and memory layout diagrams are schematic. Figures and tables reporting time, bandwidth or memory use show measurements or explicitly identified capacity calculations.</p>
+<h2 id="1-Eight-steps-each-still-expensive"><a href="#1-Eight-steps-each-still-expensive" class="headerlink" title="1. Eight steps, each still expensive"></a>1. Eight steps, each still expensive</h2><p>Distillation has already reduced the sampling step count in FastH3. I used the eight-step weights released by FastVideo and optimized single-machine inference without retraining. T2VA uses text-to-video weights, while R2VA uses the Omni reference weights. F2VA supplies the first frame and FL2VA supplies both endpoints. The source of the weights and the choice of frame conditioning are separate decisions. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/prepare_weights.py">weight manifest and pinned revisions</a>.</p>
+<p>Eight steps tells us how many transformer forward passes we run. Each pass still has many layers of attention, projections and feed-forward networks (FFNs). Longer videos and additional references extend the sequence.</p>
+<p>Take the two 15-second Linux runs. T2VA has 107,856 video token rows. R2VA has 211,056, plus 13,933 rows of Qwen conditioning and 1,206 audio rows. The Qwen sequence includes visual embeddings, so prompt length alone is a poor predictor. Both input and output video duration affect R2VA compute. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/benchmarks/linux-validation.md#tokens-and-prompt-enhancement">recorded token counts</a>.</p>
+
+<figure class="h3-figure" aria-label="FastH3 generation pipeline and scope of optimization">
+  <div class="h3-flow">
+    <div class="h3-card"><b>① Input and prompt enhancement (PE)</b><span>Text, images, video</span><small>OpenH3-IR rewrites the prompt</small></div>
+    <div class="h3-card"><b>② Conditioning</b><span>Qwen + reference VAE</span><small>Load and release by stage</small></div>
+    <div class="h3-card h3-accent"><b>③ DiT × 8</b><span>VSA · Projections · FFN</span><small>Main focus of this work</small></div>
+    <div class="h3-card"><b>④ Decode and export</b><span>Video / audio VAE</span><small>Decode in chunks and mux</small></div>
+  </div>
+  <figcaption>Fig. 1. Follow the numbered stages from left to right, or top to bottom on narrow screens. Components can reside on the GPU at different times. Card widths carry no timing information.</figcaption>
+</figure>
+
+
+<p>I first reduced the data that had to be live at once, then narrowed the main compute format, then checked how well adjacent stages fit together. Simply converting every tensor to low precision or adding <code>non_blocking=True</code> to every load would leave much of that work undone.</p>
+<h2 id="2-Eliminate-duplicate-storage-before-choosing-what-to-offload"><a href="#2-Eliminate-duplicate-storage-before-choosing-what-to-offload" class="headerlink" title="2. Eliminate duplicate storage before choosing what to offload"></a>2. Eliminate duplicate storage before choosing what to offload</h2><h3 id="Save-memory-without-adding-waits-to-the-critical-path"><a href="#Save-memory-without-adding-waits-to-the-critical-path" class="headerlink" title="Save memory without adding waits to the critical path"></a>Save memory without adding waits to the critical path</h3><p>There are two broad ways to save GPU memory. Removing duplicates, reusing storage across disjoint lifetimes and fusing operations to avoid intermediates eliminate unnecessary costs. Offloading live data to the CPU or recomputing it later can add transfers or computation.</p>
+<p>I started with the first group and measured the second one change at a time. I fixed input length, resolution, weights, precision policy, seed and rewritten prompt, then timed full stages under the same GPU memory budget and checked output consistency or sample quality. Among configurations that fit, I wanted the one using less memory with no discernible slowdown. Layer-by-layer offload can still fall short of the ideal case where all weights fit on the GPU.</p>
+<p>A timing change under 1% needs to be read against the variation across runs. The single fixed arena below took about 0.15% longer on average than dynamic allocation. I took that as essentially unchanged time with less reserved memory. The experiment cannot establish zero overhead.</p>
+<h3 id="Peak-memory-depends-on-overlapping-lifetimes"><a href="#Peak-memory-depends-on-overlapping-lifetimes" class="headerlink" title="Peak memory depends on overlapping lifetimes"></a>Peak memory depends on overlapping lifetimes</h3><p>In execution order, mark when each item is created, who consumes it last and when its storage is released. Then count the storage live at each point. Qwen, the reference VAE, the DiT and final VAE decoding run in stages, so adding their individual peak GPU weight footprints usually overstates the total.</p>
+<p>Conditioning embeddings, reference latents and generated latents survive handoffs as needed. Releasing a component’s weights leaves those inputs live. If we start preparing the next stage’s first weight group early, the budget must include that overlap too. After the DiT finishes, its main weight arena and long-video scratch buffers are released before final decoding. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/runner.py">handoff and cleanup order</a>.</p>
+
+<figure class="h3-figure" aria-label="Component residency and data retained across stages">
+  <div class="h3-flow">
+    <div class="h3-card"><b>① Qwen</b><span>Process weights in groups</span><small>Keep conditioning embeddings</small></div>
+    <div class="h3-card"><b>② Reference VAE</b><span>Run only the required encoder stages</span><small>Keep reference latents</small></div>
+    <div class="h3-card h3-accent"><b>③ DiT</b><span>One weight group + live state</span><small>Update generated latents</small></div>
+    <div class="h3-card"><b>④ Final VAE</b><span>Release DiT weights first</span><small>Load chunks as decoding needs them</small></div>
+  </div>
+  <div class="h3-note">Only data needed later carries over. Count any warm-up or prefetch spanning a stage boundary toward the peak during that overlap.</div>
+  <figcaption>Fig. 2a. Steady-state residency by component. Summing individual peaks would overcount, but transitions can still overlap.</figcaption>
+</figure>
+
+
+<p>Within a long-sequence DiT block, the residual R must stay live. Once QKV and attention finish reading the modulated input X, the output projection can overwrite it. Then we add the gated branch back into R and run the FFN in chunks. That saves one full-width BF16 projection result, provided the last reader of X really has finished.</p>
+
+<figure class="h3-figure" aria-label="Buffer lifetimes and overwrites in a long-sequence block">
+  <div class="h3-scroll" tabindex="0" aria-label="Buffer lifetimes. Scroll horizontally on narrow screens.">
+    <table class="h3-lifetime">
+      <thead><tr><th scope="col">Fixed storage</th><th scope="col">① Modulation</th><th scope="col">② QKV / VSA</th><th scope="col">③ Output projection</th><th scope="col">④ Residual update</th><th scope="col">⑤ FFN</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">BF16 residual R</th><td>Read</td><td>Keep</td><td>Keep</td><td class="h3-green">Update in place</td><td class="h3-green">Update in chunks</td></tr>
+        <tr><th scope="row">BF16 buffer X</th><td class="h3-warm">Write modulated input</td><td class="h3-warm">Read by group</td><td class="h3-accent">Overwrite with projection</td><td class="h3-accent">Final read</td><td>Hold for reuse</td></tr>
+        <tr><th scope="row">MXFP8 output O</th><td>Hold allocation</td><td class="h3-warm">Write by group</td><td class="h3-accent">Read</td><td>Hold allocation</td><td>Hold allocation</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figcaption>Fig. 2b. A steady-state layer after buffer setup, with attention output kept on the GPU. The two uses of X occur at different times and can share storage. After the last read of O, its allocation stays available for the next layer. Some temporary tensors are omitted.</figcaption>
+</figure>
+
+
+<p>A value can have no remaining consumers while its allocation still occupies memory. Keeping scratch space allocated between uses avoids a fresh allocation in the next layer and reduces fluctuations, but it still counts toward GPU memory use. The implementation plans a few large buffers around verified lifetimes. It has no general-purpose static allocator for the entire model. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/long_video.py">long-sequence buffers and in-place writes</a>.</p>
+<h3 id="Sizing-the-main-resident-buffers-for-15-s-in-and-15-s-out"><a href="#Sizing-the-main-resident-buffers-for-15-s-in-and-15-s-out" class="headerlink" title="Sizing the main resident buffers for 15 s in and 15 s out"></a>Sizing the main resident buffers for 15 s in and 15 s out</h3><p>The R2VA request above has 226,195 rows and a hidden width of 5,376. One full BF16 state takes about 2.265 GiB. The long-sequence path budgets for two, R and the reusable X. Attention output in MXFP8 with one scale per 32 elements takes about 1.168 GiB. A single arena sized for these weight groups takes about 0.442 GiB.</p>
+<table>
+<thead>
+<tr>
+<th>Main storage</th>
+<th>Allocation policy</th>
+<th align="right">Capacity</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>BF16 residual R</td>
+<td>Update in place across layers</td>
+<td align="right">2.265 GiB</td>
+</tr>
+<tr>
+<td>BF16 modulation &#x2F; projection buffer X</td>
+<td>Reuse one allocation for both</td>
+<td align="right">2.265 GiB</td>
+</tr>
+<tr>
+<td>MXFP8 attention output O</td>
+<td>Keep values and scales together</td>
+<td align="right">1.168 GiB</td>
+</tr>
+<tr>
+<td>Main layer weight arena</td>
+<td>Size for the largest group and reuse</td>
+<td align="right">0.442 GiB</td>
+</tr>
+<tr>
+<td>Subtotal</td>
+<td>Payloads and arena capacity</td>
+<td align="right"><strong>About 6.140 GiB</strong></td>
+</tr>
+</tbody></table>
+<p>That subtotal excludes QKV, padding, routing scores, temporary quantized data, positional encodings, other module weights and library workspaces. The code separately estimates a conservative allowance for attention layout and routing and adds 320 MiB of headroom. The 6.140 GiB subtotal alone cannot predict the request peak. Peak CUDA allocation in the short layer test below was about 8.49 GiB, including these extra allocations.</p>
+<h3 id="Preserve-semantics-when-chunking-and-account-for-recomputation"><a href="#Preserve-semantics-when-chunking-and-account-for-recomputation" class="headerlink" title="Preserve semantics when chunking and account for recomputation"></a>Preserve semantics when chunking and account for recomputation</h3><p>Long-sequence attention groups independent heads, processing 4 at a time by default. Materializing unpadded BF16 Q&#x2F;K&#x2F;V for all 42 heads would take about 6.795 GiB. One group takes about 0.647 GiB, before layout conversions and results whose lifetimes overlap. All tokens and block selection rules are preserved. The full attention output goes to the output projection.</p>
+<p>Grouping reduces concurrent workspace but adds scheduling work and repeated reads of the input. Disabling the input quantization cache for long sequences makes room for attention output at the cost of quantizing some inputs again. I compared the extra quantization time with the device-to-host (D2H) and host-to-device (H2D) transfers saved before choosing this configuration.</p>
+<p>QKV projection also uses 2,048-token chunks to bound temporary quantization and control submission granularity. That dimension is independent of the 4-head grouping. The FFN uses smaller GEMM chunks and bounds the size of normalization, modulation and residual updates so the expanded FFN intermediate never needs to span the full sequence. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/transformer.py">workspace estimates and chunking policy</a>.</p>
+<h3 id="Streaming-weights-still-leaves-intermediate-results-to-store"><a href="#Streaming-weights-still-leaves-intermediate-results-to-store" class="headerlink" title="Streaming weights still leaves intermediate results to store"></a>Streaming weights still leaves intermediate results to store</h3><p>When the model exceeds the GPU budget, we can bring in one layer’s weights at a time and replace them after use. The main contributors to peak GPU memory then become the current weights, activations, attention workspace and temporary buffers.</p>
+<p>Host memory matters too. Loading the whole state dict, converting precision, concatenating weights and copying to pinned memory can leave several large copies live at once. File-backed weight reads and bounded staging buffers let us load a layer without first materializing the entire DiT. Both <code>mmap</code> and ordinary file reads via <code>read_into</code> can use the OS page cache. A mapping’s size, process RSS and actual bytes read from disk measure different things. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/storage.py">weight storage implementation</a>.</p>
+
+<figure class="h3-figure" aria-label="Bounded weight transfers from disk to GPU">
+  <div class="h3-flow h3-three">
+    <div class="h3-card"><b>① Files and page cache</b><span>Read bytes by group</span><small>Skip the full state dict copy</small></div>
+    <div class="h3-card h3-warm"><b>② Pinned staging pool</b><span>Cycle through fixed slots</span><small>Overwrite only after H2D</small></div>
+    <div class="h3-card h3-accent"><b>③ GPU weight arena</b><span>Reuse one region for each layer</span><small>Hand it off after computation</small></div>
+  </div>
+  <div class="h3-note">CPU reads of later chunks can overlap current computation. With one arena, the next H2D transfer must wait for the current layer's last weight read.</div>
+  <figcaption>Fig. 2c. Pinned memory is page-locked host memory. An arena is a preallocated region used repeatedly. Both need an explicit handoff of ownership.</figcaption>
+</figure>
+
+
+<p>Pinned memory enables reliable asynchronous copies but consumes host RAM. Pinning all weights is impractical here. The CPU must also avoid overwriting a slot while DMA is still reading it. Events confirm H2D completion before a staging slot returns to the pool. Similarly, the GPU arena can be overwritten only after the previous layer finishes consuming its weights. See <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/offload.py">group offload and event handling</a>.</p>
+<p>The main DiT uses a 512 MiB weight staging pool with 4 slots of 128 MiB each. The CPU can read later chunks while the GPU uses the current weights in the fixed arena. Four slots hold chunks, never four copies of the entire model. Expanding the pool costs host memory and is worthwhile only if a longer queue actually reduces read stalls.</p>
+<p>With a single GPU arena, the next H2D transfer cannot overwrite weights still in use. CPU read-ahead can overlap computation while some H2D time remains exposed. A second GPU arena allows more overlap. The measurements below explain why the small speed gain didn’t justify the extra memory in the default configuration.</p>
+<h3 id="Budget-host-memory-too"><a href="#Budget-host-memory-too" class="headerlink" title="Budget host memory too"></a>Budget host memory too</h3><p>I convert input video to uint8 frames at the target dimensions and frame rate early. This avoids keeping high-resolution source frames around or making several floating-point copies of the full clip up front. For 360 RGB frames at 1344×768, one uint8 payload takes about 1.038 GiB versus 4.153 GiB for FP32, excluding frame count alignment and other objects. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/long_video.py">bounded reference video reader</a>.</p>
+<p>When O cannot stay on the GPU, the host staging path reuses one BF16 output matrix across layers. Its D2H staging slots have a separate budget from the pinned weight pool. The activation path uses at most two slots and enables pinned staging only if both fit within 512 MiB combined. The 512 MiB weight pool therefore accounts for only part of the program’s page-locked memory.</p>
+<p>File caching also has a cost. Mapping weights with mmap avoids explicitly cloning them, but touched pages still occupy physical memory. Distinguish reclaimable file cache from private Python buffers and pinned host memory. Fast reads with a warm cache say little about cold-start disk costs or the RAM used by mapped weights.</p>
+<h3 id="Memory-limits-and-measured-usage"><a href="#Memory-limits-and-measured-usage" class="headerlink" title="Memory limits and measured usage"></a>Memory limits and measured usage</h3><p>By default the PyTorch allocator has a 10 GiB cap and the program leaves at least 256 MiB free on the card. The DiT further reduces its budget in response to external use, aiming to keep total usage within 11.5 GiB. The allocator only draws on its budget as needed. Driver, desktop and other process allocations can fall outside it.</p>
+<p>The results below separate peak CUDA memory allocated, peak memory reserved and sampled peak usage across the card. On the host, I distinguish the Python process, the system and the Linux container. The test container had a 92 GiB limit. An RSS of about 18 GiB for the process alone cannot establish that the entire workload runs on a 32 GiB host.</p>
+<p>To decide whether to keep O on the GPU, the program takes the smaller of the remaining allocator budget and free device memory less the reserve. It checks whether both BF16 states, MXFP8 output, the weight arena and a conservative workspace allowance fit together. The card-wide target also accounts for observed external usage and another 128 MiB of headroom, without relaxing the existing allocator cap. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_platform.py">budget calculation</a>.</p>
+<p>Allocations can still fail. Releasing partial allocations and falling back to host staging lets the job finish, possibly more slowly. Check the strategy actually used in the run report before comparing times. The hot loop avoids repeated <code>empty_cache()</code> calls. Cleanup happens mainly at component handoffs and during recovery from allocation failures, preserving reuse and avoiding repeated allocation and synchronization.</p>
+<h3 id="Where-to-save-memory-and-where-to-spend-it"><a href="#Where-to-save-memory-and-where-to-spend-it" class="headerlink" title="Where to save memory and where to spend it"></a>Where to save memory and where to spend it</h3><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Benefit</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Stagger components and overwrite X after its last read</td>
+<td>Remove unnecessary overlap in storage</td>
+<td>Correct handoff order without recomputation</td>
+</tr>
+<tr>
+<td>MXFP8 weights and fused packing</td>
+<td>Reduce weight traffic and intermediate reads and writes</td>
+<td>Time quantization, scale preparation and stores together</td>
+</tr>
+<tr>
+<td>One fixed arena and request-level scratch space</td>
+<td>Reduce allocations and stabilize reserved memory</td>
+<td>Compare full stage times and memory peaks</td>
+</tr>
+<tr>
+<td>Keep compact O on the GPU</td>
+<td>Spend some free memory to remove a host round trip</td>
+<td>Do the savings cover packing and residency costs?</td>
+</tr>
+<tr>
+<td>Extra quantization cache or second GPU weight arena</td>
+<td>Potentially reduce recomputation or stalls</td>
+<td>Is the incremental gain worth the space?</td>
+</tr>
+<tr>
+<td>Fall back to host offload</td>
+<td>Run with a smaller GPU budget</td>
+<td>Report slowdowns separately from default performance</td>
+</tr>
+</tbody></table>
+<p>The aim is to remove unused allocations and then spend a little memory where it eliminates waits. If freeing a GPU buffer immediately brings back repeated transfers, compare the entire data path again.</p>
+<h2 id="3-Pack-MXFP8-weights-offline-and-quantize-activations-just-before-use"><a href="#3-Pack-MXFP8-weights-offline-and-quantize-activations-just-before-use" class="headerlink" title="3. Pack MXFP8 weights offline and quantize activations just before use"></a>3. Pack MXFP8 weights offline and quantize activations just before use</h2><h3 id="One-scale-for-every-32-values"><a href="#One-scale-for-every-32-values" class="headerlink" title="One scale for every 32 values"></a>One scale for every 32 values</h3><p>This MXFP8 format combines E4M3 values with E8M0 scales. Each group of 32 consecutive elements along the reduction dimension K shares one scale. A value is approximated by <code>FP8 value × scale</code>. Quantization still introduces error, but each group can fit its local range without letting one large outlier dictate the scale for an entire row.</p>
+<p>I convert the original BF16 weights to MXFP8 offline and arrange the scales in the layout the kernel expects. Activations usually arrive in BF16 and are quantized just before GEMM. <strong>The main compute path uses W8A8 with FP32 accumulation. A BF16 input interface alone doesn’t imply W8A16.</strong> The kernel writes BF16 or MXFP8 according to what the next operator needs. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_kernels/mxfp8.py">format and quantization policy</a>.</p>
+
+<figure class="h3-figure" aria-label="MXFP8 group scales and storage cost">
+  <div class="h3-scale-layout">
+    <div class="h3-card"><b>BF16 · 32 elements</b><strong>64 bytes</strong><span>2 bytes per value</span></div>
+    <div class="h3-card h3-accent"><b>MXFP8 · Same 32 elements</b><div class="h3-bytes"><span>32 B · E4M3 values</span><span>1 B · E8M0 scale</span></div><strong>33 bytes</strong></div>
+  </div>
+  <figcaption>Fig. 3. MXFP8 takes 33/64 of the BF16 payload, about 51.6%. This excludes padding, alignment and other metadata. The reduction in total GPU memory use depends on the rest of the model.</figcaption>
+</figure>
+
+
+<p>Smaller weights also reduce the PCIe payload for layer-by-layer offload. Activation quantization adds reductions, conversions and scale writes, so it needs to be timed together with GEMM.</p>
+<h3 id="Native-type-support-alone-doesn’t-make-a-kernel-fast"><a href="#Native-type-support-alone-doesn’t-make-a-kernel-fast" class="headerlink" title="Native type support alone doesn’t make a kernel fast"></a>Native type support alone doesn’t make a kernel fast</h3><p>The first MXFP8 implementation was slow. That alone says little about Tensor Core support for the format. GEMM also has to load data, read scales, arrange registers, hand off shared memory and store results. If a handful of warps do all that sequentially, they can spend much of their time waiting even when every multiply-add uses Tensor Cores.</p>
+<p>Architecture matters here. The RTX 50 series uses SM120. This project uses CuTe DSL’s <code>warp.MmaMXF8Op</code> for native block-scaled MMA. The earlier article on <a href="/en/2026/10/25/blackwell-2cta-optimization/" title="Tuning 2CTA GEMM on B200 — From Matrix Tiling to Pipelining">2CTA on B200</a> covers a different instruction set and storage organization. This implementation doesn’t use SM100’s <code>tcgen05</code>, TMEM or 2CTA design. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_kernels/_cute_mxfp8_ffn.py">project’s GEMM</a> and the <a target="_blank" rel="noopener" href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#warp-level-matrix-instructions-mma">PTX definition of block-scaled MMA</a>.</p>
+<h2 id="4-Warp-specialization-with-separate-input-and-output-pipelines"><a href="#4-Warp-specialization-with-separate-input-and-output-pipelines" class="headerlink" title="4. Warp specialization with separate input and output pipelines"></a>4. Warp specialization with separate input and output pipelines</h2><h3 id="Load-the-next-tile-while-computing-the-current-one"><a href="#Load-the-next-tile-while-computing-the-current-one" class="headerlink" title="Load the next tile while computing the current one"></a>Load the next tile while computing the current one</h3><p>Warp specialization assigns different jobs to different warps. The FFN separates input loading, Tensor Core computation and output handoff, connecting them with circular buffers in shared memory and barriers.</p>
+<p>In the native FFN, one loader warp handles TMA input and scale preparation while four compute warps run MMA. The input ring defaults to two K slots so the loader can prepare the next K tile during computation. Each slot signals when the data is ready and when the space is free. Producers and consumers wait for different conditions. A single block-wide synchronization cannot express that protocol. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_kernels/_cute_warp_pipeline.py">pipeline and barrier implementation</a>.</p>
+<p>The Tensor Memory Accelerator (TMA) uses tensor descriptors to launch large asynchronous transfers. This reduces per-element address calculations and lets transfers overlap computation. We still have to arrange scales for the MMA layout ourselves.</p>
+
+<figure class="h3-figure" aria-label="Loading, computing and storing the FFN down projection">
+  <div class="h3-scroll" tabindex="0" aria-label="Relative timeline. Scroll horizontally on narrow screens.">
+    <div class="h3-timeline">
+      <b>Time →</b><span>Fill</span><span>Step 1</span><span>Step 2</span><span>Step 3</span><span>Drain</span>
+      <b>Loader warp</b><i class="h3-warm">Load A</i><i class="h3-warm">Load B</i><i class="h3-warm">Load C</i><span></span><span></span>
+      <b>Compute warps</b><span></span><i class="h3-accent">Compute A</i><i class="h3-accent">Compute B</i><i class="h3-accent">Compute C</i><span></span>
+      <b>Store warp</b><span></span><span></span><i class="h3-green">Store A</i><i class="h3-green">Store B</i><i class="h3-green">Store C</i>
+    </div>
+  </div>
+  <figcaption>Fig. 4. Three roles in the down projection. A, B and C label consecutive output tasks, independent of K ring slot numbers. Cells illustrate order only. Buffer availability and synchronization limit the actual overlap.</figcaption>
+</figure>
+
+
+<h3 id="A-dedicated-warp-can-handle-stores"><a href="#A-dedicated-warp-can-handle-stores" class="headerlink" title="A dedicated warp can handle stores"></a>A dedicated warp can handle stores</h3><p>The down projection produces BF16 output. Compute warps write a result to an output slot in shared memory. A store warp waits for the result and then uses TMA to copy it to global memory. The input and output rings track lifetimes independently, so the loader can start on later inputs before the current output is fully processed.</p>
+<p>Two completion conditions matter. Before reusing the source slot we must ensure the asynchronous store has finished reading shared memory. Before the kernel exits we must also ensure the global writes have finished so later kernels can consume the results. The implementation waits at each point separately to prevent intermittent overwrites. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_kernels/_cute_mxfp8_ffn.py">FFN output ring</a>.</p>
+<p>A deeper output ring uses more SMEM. A single 128×128 BF16 tile already takes 32 KiB, so a second slot may cost too much. The default is two input K slots and one output slot.</p>
+<h3 id="Use-persistent-CTAs-selectively"><a href="#Use-persistent-CTAs-selectively" class="headerlink" title="Use persistent CTAs selectively"></a>Use persistent CTAs selectively</h3><p>With persistent scheduling, a limited number of CTAs loop over multiple tiles. They can reuse execution state across tiles and avoid repeatedly starting the pipeline. The tradeoff is fewer independent tasks and a different distribution of work at the tail.</p>
+<p>For full 512-token chunks, the FFN up projection caps the grid at twice the SM count. That limits grid size without guaranteeing two resident CTAs per SM. The down projection and other lengths use different schedules. Persistence helps some shapes more than others. Similarly, larger tiles increase reuse but cost registers and shared memory. The deciding metric is the full FFN time. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/transformer.py">scheduling code</a>.</p>
+<h2 id="5-Fuse-operations-to-deliver-the-format-the-next-kernel-needs"><a href="#5-Fuse-operations-to-deliver-the-format-the-next-kernel-needs" class="headerlink" title="5. Fuse operations to deliver the format the next kernel needs"></a>5. Fuse operations to deliver the format the next kernel needs</h2><h3 id="FFN-up-projection-SwiGLU-and-packing"><a href="#FFN-up-projection-SwiGLU-and-packing" class="headerlink" title="FFN up projection, SwiGLU and packing"></a>FFN up projection, SwiGLU and packing</h3><p>The FFN up projection produces a value and a gate. SwiGLU computes <code>value × SiLU(gate)</code>, which feeds the down projection. A simple implementation writes the up projection to global memory, launches another kernel to read it and apply the activation, then reads the quantized result again for the down projection.</p>
+<p>I moved SwiGLU and MXFP8 packing into the up projection’s epilogue, the stage that processes a matrix product’s results. Compute warps take the value and gate from the accumulators, apply the required conversions and activation, and write E4M3 values and scales in the format the down projection consumes. That saves a round trip through memory for large BF16 intermediates.</p>
+
+<figure class="h3-figure" aria-label="FFN intermediates crossing kernel boundaries before and after fusion">
+  <div class="h3-compare">
+    <div class="h3-card"><b>Separate operations</b><span>Up projection → BF16 store</span><span>SwiGLU → BF16 store</span><span>MXFP8 packing → down projection</span></div>
+    <div class="h3-card h3-accent"><b>Native FFN</b><span>Up projection accumulators stay in registers</span><span>One epilogue runs SwiGLU and packs</span><span>MXFP8 values + scales → down projection</span></div>
+  </div>
+  <figcaption>Fig. 5. Fusion reduces global memory traffic and kernel handoffs. The up and down projections still run as separate kernels.</figcaption>
+</figure>
+
+
+<h3 id="RMSNorm-AdaLN-and-MXFP8-packing"><a href="#RMSNorm-AdaLN-and-MXFP8-packing" class="headerlink" title="RMSNorm, AdaLN and MXFP8 packing"></a>RMSNorm, AdaLN and MXFP8 packing</h3><p>Another fusion happens before projection. RMSNorm normalizes each row, AdaLN applies a conditioning-dependent scale and shift, and quantization converts the result to MXFP8. Combining these operations reduces writes and rereads of BF16 intermediates.</p>
+<p>Some downstream branches still need modulated BF16 data. The long-sequence path reuses its buffers according to their lifetimes. Dropping a value to lower one kernel’s memory footprint makes little sense if the next operation has to recompute it. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_kernels/_cute_h3_epilogues.py">fused operators</a> and <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/long_video.py">long-sequence data lifetimes</a>.</p>
+<p>Check where rounding occurs before and after fusion. Keeping values in FP32 to the end instead of rounding an intermediate to BF16 can change the result even if the mathematical expression looks identical. For a change to data movement alone we can require bitwise agreement. Changes to quantization or rounding call for numerical checks and side-by-side samples with a fixed seed.</p>
+<h2 id="6-Sparse-attention-without-materializing-the-full-attention-matrix"><a href="#6-Sparse-attention-without-materializing-the-full-attention-matrix" class="headerlink" title="6. Sparse attention without materializing the full attention matrix"></a>6. Sparse attention without materializing the full attention matrix</h2><p>Video sparse attention (VSA) selects coarse video blocks and computes fine-grained attention only on those blocks. The 3D layout, edge lengths, conditioning regions and selection rules all affect the result. I cover them in a separate <a href="/2026/10/23/vsa-video-sparse-attention/" title="VSA 实现详解：三维分块、均值路由与块稀疏 Attention">article on VSA (in Chinese)</a>.</p>
+<p>The fine-grained computation uses BF16 Tensor Cores through CuTe DSL. Online softmax tracks a maximum, sum of exponentials and output accumulator per row, avoiding a write of the full <code>Q×K</code> score matrix to GPU memory. <strong>The next projection needs attention output O. We can discard the individual probabilities in P after use.</strong> See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_kernels/_cute_attention_tc.py">attention implementation</a>.</p>
+<p>I also removed an extra computation. The earlier version split each softmax probability into a high part and a low residual and computed <code>P_hi×V</code> and <code>P_lo×V</code> separately. The second PV compensated for conversion error and approximated higher-precision probabilities at the cost of another matrix product and handoff. The current path computes PV once with BF16 probabilities and FP32 accumulation. Dropping the residual changes the numerical result. I made it the default only after comparing samples under fixed eight-step settings.</p>
+<p>Sparsity alone cannot predict speedup. Routing, block layout, softmax, projections, the FFN and boundary handling all remain. Reducing the fraction of attention blocks retained removes only part of the model’s work.</p>
+<h2 id="7-Pipeline-bubbles-in-long-videos-and-what-GPU-activity-measures"><a href="#7-Pipeline-bubbles-in-long-videos-and-what-GPU-activity-measures" class="headerlink" title="7. Pipeline bubbles in long videos and what GPU activity measures"></a>7. Pipeline bubbles in long videos and what GPU activity measures</h2><h3 id="A-CPU-pause-can-leave-the-GPU-out-of-work"><a href="#A-CPU-pause-can-leave-the-GPU-out-of-work" class="headerlink" title="A CPU pause can leave the GPU out of work"></a>A CPU pause can leave the GPU out of work</h3><p>The CPU keeps submitting GPU work. If it stops to free a large buffer, allocate storage, wait on an event or prepare the next input, the queue can drain. Even the lifetime of a tensor stored entirely on the CPU can leave a gap on the GPU timeline.</p>
+<p>Early long R2VA runs staged large BF16 buffers in host memory for every layer. Reusing fixed buffers reduced main-thread pauses during allocation and release. But downloading attention output and uploading it again for the output projection still meant a round trip and synchronization dependencies.</p>
+<h3 id="Keep-attention-output-on-the-GPU-in-MXFP8"><a href="#Keep-attention-output-on-the-GPU-in-MXFP8" class="headerlink" title="Keep attention output on the GPU in MXFP8"></a>Keep attention output on the GPU in MXFP8</h3><p>As calculated in Section 2, O for the 15 s in, 15 s out request takes about 2.265 GiB in BF16 or 1.168 GiB in MXFP8. The current policy budgets for the compact output, allocates it on first use and reuses it across layers. The output projection consumes it directly. If it doesn’t fit, we fall back to host staging. Long sequences retain the 2,048-token QKV chunks and disable the input quantization cache to make room for live data.</p>
+
+<figure class="h3-figure" aria-label="Replacing a host round trip with GPU-resident attention output">
+  <div class="h3-compare">
+    <div class="h3-card h3-warm"><b>Host staging</b><span>Attention → BF16 output</span><span>D2H → host buffer → H2D</span><span>Quantize / project output</span></div>
+    <div class="h3-card h3-accent"><b>GPU residency</b><span>Pack attention output as needed</span><span>Fixed MXFP8 GPU buffer</span><span>Feed the output projection directly</span></div>
+  </div>
+  <figcaption>Fig. 6. Keeping only what the next stage needs reduces both PCIe round trips and CPU handoffs. Other activations can still leave the GPU.</figcaption>
+</figure>
+
+
+<p>The timing means below come from two unprofiled runs per path, interleaved in the same process. Inputs were a 15-second reference video and a portrait with a 512-pixel short side, with output at 768p. In step one, block 0 served as warm-up and I timed blocks 1–10. QKV chunks held 2,048 tokens and the input quantization cache was off. The two paths produced bitwise identical outputs at the last layer tested.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th align="right">Host staging</th>
+<th align="right">GPU-resident MXFP8</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Mean time for 10 layers without profiling</td>
+<td align="right">55.055 s</td>
+<td align="right">53.190 s</td>
+</tr>
+<tr>
+<td>Peak CUDA memory allocated</td>
+<td align="right">6.934 GiB</td>
+<td align="right">8.491 GiB</td>
+</tr>
+<tr>
+<td>Time with any CUDA activity in a separate trace</td>
+<td align="right">98.277%</td>
+<td align="right">99.615%</td>
+</tr>
+<tr>
+<td>Total gaps in a separate trace</td>
+<td align="right">955.0 ms</td>
+<td align="right">204.7 ms</td>
+</tr>
+</tbody></table>
+<p><strong>Keeping the compact attention output on the GPU cut time for these 10 layers by about 3.4% at the cost of higher GPU memory use.</strong> The allocator cap was 12 GiB for this experiment. Memory reserved under that cap can differ from the default 10 GiB configuration. I didn’t rerun full generation for this comparison. The 3.4% figure applies only to the measured layers. See the <a href="/2026/11/16/fasth3-rtx50-optimization/measurements.json" title="measurement excerpt">measurement excerpt</a>.</p>
+<h3 id="Why-the-default-uses-one-fixed-weight-arena"><a href="#Why-the-default-uses-one-fixed-weight-arena" class="headerlink" title="Why the default uses one fixed weight arena"></a>Why the default uses one fixed weight arena</h3><p>Next I placed the main DiT layer weights in a fixed GPU arena sized for the largest group. Tensor views map individual weights onto that storage. Reusing the same address across layers reduces dynamic allocations and fluctuations in memory reserved by the allocator.</p>
+<p>In a separate 10-layer test with O already on the GPU and an 11.5 GiB card-wide target, dynamic allocation took 53.197 s and one fixed arena took 53.276 s. A difference of about 0.15% gives no evidence of a speedup. But peak CUDA memory reserved fell from 9.066 to 8.623 GiB and the sampled card-wide peak fell from 11.347 to 10.902 GiB. Outputs matched bit for bit.</p>
+<p>Two arenas let us transfer the next layer’s weights over H2D while computing the current layer, at the cost of holding another weight group. Time fell to about 52.958 s, only about 0.6% below the single arena, while peak card usage rose back to about 11.350 GiB. I kept one fixed arena by default for the extra headroom. <strong>The pinned staging pool still prefetches into multiple slots with a single GPU arena.</strong></p>
+<h3 id="Measuring-the-remaining-gaps"><a href="#Measuring-the-remaining-gaps" class="headerlink" title="Measuring the remaining gaps"></a>Measuring the remaining gaps</h3><p>Task Manager can reveal periodic dips, but its sampling interval and selected GPU engine tell us little about individual kernels. For a closer look, take the union of the time intervals occupied by kernels, copies and memsets.</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">CUDA activity fraction = time with any CUDA activity in the window / window duration</span><br><span class="line">Total gap time         = window duration − duration of the union of CUDA intervals</span><br></pre></td></tr></table></figure>
+
+<p>Even short gaps can add up. Count them, examine their distribution and total duration, then line them up with CPU submission calls, copy events and synchronization points. A gap between two consecutive kernels may still contain work on another stream.</p>
+<p>A separate Linux RTX 5090 check used the same 226,195-token request and observed 12 real blocks in step one after warm-up. CUDA activity covered 99.721% of the window. The longest gap was 7.55 ms and the worst one-second window had 98.732% coverage. The profiled window took 34.221 s versus 33.838 s in an adjacent independent warm run. The roughly 1.13% difference includes run-to-run variation. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/benchmarks/linux-validation.md#dit-timeline-and-transfer-baseline">full test protocol</a>.</p>
+<p>Even near 100% activity, memory bandwidth, Tensor Core stalls or instruction scheduling can still limit throughput. A kernel running continuously counts as active at any throughput. At that point, look at metrics inside each operator to distinguish these limits from gaps in the timeline.</p>
+<h2 id="8-Measure-PCIe-separately-and-break-generation-down-by-stage"><a href="#8-Measure-PCIe-separately-and-break-generation-down-by-stage" class="headerlink" title="8. Measure PCIe separately and break generation down by stage"></a>8. Measure PCIe separately and break generation down by stage</h2><h3 id="Establish-the-transfer-ceiling"><a href="#Establish-the-transfer-ceiling" class="headerlink" title="Establish the transfer ceiling"></a>Establish the transfer ceiling</h3><p>I used the same script on both machines to time 256 MiB pinned transfers. CPU wall time includes submission and waiting for completion. Rates use decimal GB&#x2F;s.</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>PCIe link under load</th>
+<th align="right">H2D</th>
+<th align="right">D2H</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows RTX 5080</td>
+<td>Gen5 ×16</td>
+<td align="right">56.44 GB&#x2F;s</td>
+<td align="right">56.89 GB&#x2F;s</td>
+</tr>
+<tr>
+<td>Linux RTX 5090</td>
+<td>Gen5 ×16</td>
+<td align="right">56.32 GB&#x2F;s</td>
+<td align="right">57.15 GB&#x2F;s</td>
+</tr>
+</tbody></table>
+<p>For each direction I took the median of 20 measurements after 3 warm-ups, excluding allocation and validation. Large pinned transfers achieved similar bandwidth on both machines. Slower pageable H2D on Linux cannot explain gaps in this pinned pipeline because the transfers use different host memory paths. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/benchmarks/transfer-baseline.md">bandwidth report and reproduction steps</a>.</p>
+<p>High bandwidth alone doesn’t guarantee a fast application. For small copies, submission, waiting and thread scheduling can dominate. If the next step depends on a downloaded result, even a fast copy adds a dependency. Remove round trips and reduce synchronization first, then consider batching small copies and raising bandwidth per transfer.</p>
+<h3 id="Full-generation-results"><a href="#Full-generation-results" class="headerlink" title="Full generation results"></a>Full generation results</h3>
+<div class="h3-chart">
+
+
+<figure class="hexo-echarts"><div class="hexo-echarts__canvas" style="height:360px" role="img" aria-label="R2VA generation time"></div><script class="hexo-echarts__option" type="application/json">{"title":{"text":"R2VA generation time","subtext":"768p · 8 steps · Equal input and output lengths"},"tooltip":{"trigger":"axis","axisPointer":{"type":"shadow"}},"legend":{"top":64,"data":["Windows RTX 5080","Linux RTX 5090"]},"grid":{"top":110,"bottom":45,"left":62,"right":20},"xAxis":{"type":"category","axisLabel":{"interval":0,"fontSize":10},"data":["5 s → 5 s","10 s → 10 s","15 s → 15 s"]},"yAxis":{"type":"value","name":"Time (s)","min":0},"series":[{"name":"Windows RTX 5080","type":"bar","data":[496.331,1344.252,2258.036],"itemStyle":{"color":"#d68a45"}},{"name":"Linux RTX 5090","type":"bar","data":[286.746,739.713,1260.393],"itemStyle":{"color":"#4b96ca"}}]}</script><noscript><p class="hexo-echarts__fallback">Enable JavaScript to view this chart.</p></noscript></figure>
+
+
+</div>
+
+
+<p>Fig. 7. Data through November 16, 2026. All three requests used one reference video and one portrait with a 512-pixel short side, generating 1344×768 video at 24 fps. Times include local inference, VAE decoding and initial export, excluding prompt enhancement (PE) and subsequent H.265 transcoding. Corresponding Linux and Windows runs used matching inputs, seeds and sampling parameters. The roughly 1.73–1.82× speed difference compares two complete systems. Because the GPU and host systems both changed, this comparison isolates neither the GPU’s contribution nor the effect of software on a single card.</p>
+<p>The Linux system reported a Xeon Gold 6459C with an effective container CPU allowance of 16 cores. Windows ran on a Ryzen 9 9950X. Both used Torch 2.10.0+cu128, but the CPUs, GPUs, operating systems, page cache state and other I&#x2F;O conditions differed. Hardware details reflect the actual test machines rather than the initial rental listing.</p>
+<table>
+<thead>
+<tr>
+<th>R2VA input &#x2F; output</th>
+<th align="right">Windows 5080 Python working set &#x2F; private commit</th>
+<th align="right">Windows GPU total</th>
+<th align="right">Linux 5090 Python RSS</th>
+<th align="right">Linux GPU total</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>5 s &#x2F; 5 s + 1 image</td>
+<td align="right">17.41 &#x2F; 28.92 GiB</td>
+<td align="right">9.41 GiB</td>
+<td align="right">17.52 GiB</td>
+<td align="right">7.08 GiB</td>
+</tr>
+<tr>
+<td>10 s &#x2F; 10 s + 1 image</td>
+<td align="right">17.90 &#x2F; 29.80 GiB</td>
+<td align="right">10.69 GiB</td>
+<td align="right">17.92 GiB</td>
+<td align="right">9.57 GiB</td>
+</tr>
+<tr>
+<td>15 s &#x2F; 15 s + 1 image</td>
+<td align="right">18.34 &#x2F; 30.64 GiB</td>
+<td align="right">11.35 GiB</td>
+<td align="right">18.10 GiB</td>
+<td align="right">9.88 GiB</td>
+</tr>
+</tbody></table>
+<p>Each figure is an individual peak. They may occur at different times. Windows working set, private commit and Linux RSS have different definitions, so the table preserves the original metric names. The GPU figures are sampled card-wide peaks including driver usage. I tested a 16 GiB 5080 and a 32 GiB 5090. Limiting their budgets leaves actual performance on other cards, including 12 GiB models, unverified.</p>
+<p>On the 5090, the 15-second R2VA request spent about 1,145.5 seconds in the eight DiT steps, 58.5 in the reference VAE, 33.8 in final decoding and 13.5 in Qwen. The DiT still dominates. The VAE and Qwen also have room for independent optimization. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/benchmarks/linux-validation.md#phase-timings">stage timings</a>.</p>
+<h2 id="9-What-I-kept-and-what-the-tests-leave-open"><a href="#9-What-I-kept-and-what-the-tests-leave-open" class="headerlink" title="9. What I kept and what the tests leave open"></a>9. What I kept and what the tests leave open</h2><p>The defaults now include offline MXFP8 weights, native Tensor Core GEMM, fused packing in the FFN and normalization paths, bounded weight prefetch, one fixed arena and GPU-resident attention output when the budget permits. With limited memory to spare, I first reserve space to eliminate large activation round trips, then consider another weight prefetch buffer.</p>
+<p>Essential configuration, shape and memory budget checks stay enabled. Use <code>--debug-checks</code> for more expensive checks when investigating weights or numerical issues. Repeated full scans for nonfinite values or conversions of CUDA scalars to Python values can force synchronization in the hot path, widening the gap between measured kernel time and the user’s actual wait.</p>
+<p>Precision varies by component. MXFP8 covers the main DiT linear layers, only part of the full model. The reference VAE encoder retains the validated BF16 path. The video VAE decoder uses an MXFP8 overlay for the FFNs covered by it and keeps the remaining operations at their respective precisions. Qwen uses the upstream NVFP4 weights. Both the VAE and Qwen have seen less optimization than the DiT. See the <a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/fasth3_pipeline/vae_mxfp8.py">VAE overlay coverage</a>.</p>
+<p>Quality also depends on the model and prompt. T2VA occasionally produced blocky blur. Frame-conditioned samples using text-to-video weights showed slight blur with no clear improvement in the matching BF16 DiT control. Omni reference weights avoided that issue in the frame-conditioned samples tested. These comparisons caution against attributing every artifact to MXFP8, though quantization may still matter in other cases. I mainly use 480p for speed tests and recommend 720p or higher for quality checks.</p>
+<p>The open-source model release did not include the official Context IR. The current OpenH3-IR integration is a PE demonstration. Shot control, character binding, references to video content and dialogue still need work. Keep the rewritten prompt fixed when comparing kernels or precision. Vary the prompt separately when evaluating PE.</p>
+<p>I’d start the next round with the largest measured stage. Break sparse attention down into MMA, softmax, memory access and synchronization. Revisit long-sequence chunking and data reuse, then profile the VAE and Qwen separately. Record elapsed time, GPU memory, host memory and comparable samples for every change so the results can be explained and reproduced.</p>
+<h2 id="Implementation-and-measurements"><a href="#Implementation-and-measurements" class="headerlink" title="Implementation and measurements"></a>Implementation and measurements</h2><ul>
+<li><a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/tree/e3ab0ee">FastH3 RTX50 code and samples</a> include the implementation, component sources and license notes.</li>
+<li><a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/benchmarks/linux-validation.md">Linux cases, token counts and stage timings</a> separate full generation from short layer profiles.</li>
+<li><a target="_blank" rel="noopener" href="https://github.com/Casxt/fasth3-rtx50/blob/e3ab0ee/benchmarks/transfer-baseline.md">CPU&#x2F;GPU transfer baselines</a> document bandwidth, PCIe, CPU and memory metrics.</li>
+<li>The <a href="/2026/11/16/fasth3-rtx50-optimization/measurements.json" title="measurement excerpt">measurement excerpt</a> contains the capacity calculations and A&#x2F;B data for the figures and tables. It excludes raw traces and reference media.</li>
+<li>The <a target="_blank" rel="noopener" href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#warp-level-matrix-instructions-mma">NVIDIA PTX ISA</a> covers matrix instructions, block scaling and synchronization semantics.</li>
+<li>The earlier article on <a href="/en/2026/10/28/attention-exp-mma-overlap/" title="Pipelining Attention with Double-Buffered Scores or Two Query Tiles">attention pipelines</a> explains how MMA and softmax interleave and why more buffering can hurt performance.</li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/NVIDIA/" rel="tag"># NVIDIA</a>
+              <a href="/tags/Blackwell/" rel="tag"># Blackwell</a>
+              <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96/" rel="tag"># Performance Optimization</a>
+              <a href="/tags/CuTe-DSL/" rel="tag"># CuTe DSL</a>
+              <a href="/tags/MXFP8/" rel="tag"># MXFP8</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E7%94%9F%E6%88%90/" rel="tag"># Video Generation</a>
+          </div>
+
+        
+
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="beian"><a href="https://beian.miit.gov.cn/" rel="noopener" target="_blank">琼ICP备14002121号-1 </a>
+  </div>
+  <div class="copyright">
+    &copy; 2015 – 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">Maple</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="Word count total">425k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="Reading time total">25:46</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="Total Visitors">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="Total Views">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="Back to top">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+  <a role="button" class="book-mark-link book-mark-link-fixed"></a>
+
+  <a href="https://github.com/casxt" class="github-corner" title="Follow me on GitHub" aria-label="Follow me on GitHub" rel="noopener" target="_blank"><svg width="80" height="80" viewBox="0 0 250 250" aria-hidden="true"><path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path><path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" style="transform-origin: 130px 106px;" class="octo-arm"></path><path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor" class="octo-body"></path></svg></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"casxt/casxt.github.io","issue_term":"pathname","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+<!-- hexo injector body_end start --><script>
+(() => {
+  if (window.__hexoEchartsLoader) {
+    window.__hexoEchartsLoader.boot();
+    return;
+  }
+
+  const instances = new Set();
+  let loading;
+  let resizeFrame;
+
+  function prune() {
+    for (const chart of instances) {
+      if (!document.documentElement.contains(chart.getDom())) {
+        chart.dispose();
+        instances.delete(chart);
+      }
+    }
+  }
+
+  function render() {
+    if (!window.echarts) return;
+    document.querySelectorAll('.hexo-echarts:not([data-echarts-ready])').forEach(wrapper => {
+      const canvas = wrapper.querySelector('.hexo-echarts__canvas');
+      const option = wrapper.querySelector('.hexo-echarts__option');
+      if (!canvas || !option) return;
+
+      try {
+        const chart = window.echarts.init(canvas, null, { renderer: 'svg' });
+        chart.setOption(JSON.parse(option.textContent));
+        wrapper.dataset.echartsReady = 'true';
+        instances.add(chart);
+      } catch (error) {
+        wrapper.classList.add('hexo-echarts--error');
+        canvas.textContent = document.documentElement.lang === 'en' ? 'Unable to load this chart.' : '图表加载失败，请查看浏览器控制台。';
+        console.error('[hexo-echarts]', error);
+      }
+    });
+  }
+
+  function ensureLibrary() {
+    if (!document.querySelector('.hexo-echarts')) return;
+    if (window.echarts) {
+      render();
+      return;
+    }
+    if (!loading) {
+      loading = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = "/assets/vendor/echarts/echarts.min.js";
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+    loading.then(render).catch(error => console.error('[hexo-echarts]', error));
+  }
+
+  function boot() {
+    prune();
+    ensureLibrary();
+  }
+
+  function resize() {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => {
+      prune();
+      for (const chart of instances) chart.resize();
+    });
+  }
+
+  window.__hexoEchartsLoader = { boot };
+  window.addEventListener('resize', resize);
+  document.addEventListener('pjax:success', boot);
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot, { once: true });
+  } else {
+    boot();
+  }
+})();
+</script><!-- hexo injector body_end end --></body>
+</html>
