@@ -82,6 +82,32 @@
     <link rel="stylesheet" href="/css/region-guard.css?v=2">
     <script src="/js/region-guard.js?v=1"></script>
   
+    
+    <style>
+      .post-meta .translation-link {color:var(--text-color);font-weight:600;white-space:nowrap}
+      .post-meta .translation-link:hover {color:var(--link-hover-color)}
+      html[lang="en"] .post-body {text-align:left;overflow-wrap:break-word}
+      @media (max-width: 767px) {
+        html[lang="en"] .sidebar-toggle, html[lang="en"] .back-to-top {left:0}
+        html[lang="en"] .post-body {margin-inline:10px}
+      }
+      @media (max-width: 480px) {
+        .post-meta .translation-item {flex-basis:100%}
+        .post-meta .translation-item::before {content:none}
+      }
+    </style>
+    <script>
+      // NexT PJAX keeps the previous document language, navigation and sidebar.
+      // Leave cross-language links to the browser, including local search hits.
+      document.addEventListener('click', function (event) {
+        const link = event.target.closest('a[href]');
+        if (!link || link.origin !== location.origin) return;
+        if (link.pathname.startsWith('/en/') !== location.pathname.startsWith('/en/')) {
+          event.stopPropagation();
+        }
+      }, true);
+    </script>
+  
   <noscript>
     <link rel="stylesheet" href="/css/noscript.css">
   </noscript>
@@ -123,7 +149,7 @@
 
 
 <nav class="site-nav">
-  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-sitemap"><a href="/sitemap.xml" rel="section"><i class="fa fa-sitemap fa-fw"></i>站点地图</a></li>
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-sitemap"><a href="/sitemap.xml" rel="section"><i class="fa fa-sitemap fa-fw"></i>站点地图</a></li><li class="menu-item menu-item-english"><a href="/en/" rel="section"><i class="fa fa-language fa-fw"></i>English</a></li>
       <li class="menu-item menu-item-search">
         <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索
         </a>
@@ -450,7 +476,7 @@
         instances.add(chart);
       } catch (error) {
         wrapper.classList.add('hexo-echarts--error');
-        canvas.textContent = '图表加载失败，请查看浏览器控制台。';
+        canvas.textContent = document.documentElement.lang === 'en' ? 'Unable to load this chart.' : '图表加载失败，请查看浏览器控制台。';
         console.error('[hexo-echarts]', error);
       }
     });
